@@ -1,0 +1,12 @@
+# NITF/NSF binary test fixtures must never be touched by line-ending
+# or content normalization - even a single byte change invalidates them.
+*.ntf binary
+*.nitf binary
+*.nsf binary
+
+# TDML infosets embed literal byte content (e.g. JPEG comment text) inside
+# XML text nodes. Round-trip (unparse) tests recompute segment lengths from
+# that content, so CRLF conversion on checkout silently corrupts them.
+# Force LF regardless of core.autocrlf.
+*.xml text eol=lf
+*.tdml text eol=lf
