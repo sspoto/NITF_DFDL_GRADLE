@@ -56,6 +56,13 @@ tasks.register('unparse', JavaExec) {
     mainClass = 'com.tresys.nitf.tools.UnparseToNitf'
 }
 
+tasks.register('parseNitf', JavaExec) {
+    group = 'application'
+    description = 'Parse a binary NITF file into Daffodil\'s XML text infoset. Usage: ./gradlew parseNitf --args="input.ntf output.xml"'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.tresys.nitf.tools.ParseNitf'
+}
+
 tasks.register('extractImages', JavaExec) {
     group = 'application'
     description = 'Extract each ImageSegment Data payload from an infoset XML into image files, replacing it with an <ExtractedImage> marker. Usage: ./gradlew extractImages --args="input.xml output-dir [output.xml]"'

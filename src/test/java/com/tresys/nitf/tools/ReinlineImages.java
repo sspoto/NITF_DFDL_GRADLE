@@ -91,6 +91,19 @@ public final class ReinlineImages {
                 data.appendChild(jfif);
                 updatePayloadLength(data, imageFile.length());
                 System.out.println("segment " + i + ": re-inlined " + imageFile.getName() + " as <JFIF>");
+            } else if (isJp2(magic)) {
+                byte[] raw;
+                try (InputStream in = new FileInputStream(imageFile)) {
+                    raw = in.readAllBytes();
+                }
+                Element jpeg2000 = doc.createElement("JPEG2000");
+                Element hexBinaryPayload = doc.createElement("HexBinaryPayload");
+                hexBinaryPayload.setTextContent(HexFormat.of().withUpperCase().formatHex(raw));
+                jpeg2000.appendChild(hexBinaryPayload);
+                data.removeChild(marker);
+                data.appendChild(jpeg2000);
+                updatePayloadLength(data, raw.length);
+                System.out.println("segment " + i + ": re-inlined " + imageFile.getName() + " as <JPEG2000>");
             } else {
                 throw new IllegalArgumentException("unrecognized image file type: " + imageFile);
             }
@@ -156,6 +169,11 @@ public final class ReinlineImages {
 
     private static boolean isJpeg(byte[] m) {
         return (m[0] & 0xFF) == 0xFF && (m[1] & 0xFF) == 0xD8;
+    }
+
+    private static boolean isJp2(byte[] m) {
+        // JP2 signature box: length(4) + "jP  " + 0x0D0A870A
+        return m[4] == 'j' && m[5] == 'P' && m[6] == ' ' && m[7] == ' ';
     }
 
     // ---- NoCompression: re-encode pixels back into the block/band layout ----

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tdml:testSuite suiteName="jpeg2000" description="JPEG2000 (IC=C8) image segment tests"
+  xmlns:tns="http://example.com"
+  xmlns:tdml="http://www.ibm.com/xmlns/dfdl/testData"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:dfdl="http://www.ogf.org/dfdl/dfdl-1.0/"
+  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+  xmlns:fn="http://www.w3.org/2005/xpath-functions"
+  xmlns:daf="urn:ogf:dfdl:2013:imp:daffodil.apache.org:2018:ext"
+  defaultRoundTrip="true"
+  defaultConfig="cfg_tuning">
+
+  <tdml:defineConfig name="cfg_tuning">
+    <daf:tunables>
+      <daf:maxOccursBounds>50000</daf:maxOccursBounds>
+      <daf:suppressSchemaDefinitionWarnings>alignmentNotSame</daf:suppressSchemaDefinitionWarnings>
+    </daf:tunables>
+  </tdml:defineConfig>
+
+  <tdml:parserTestCase name="jpeg2000_01" root="NITF" model="com/tresys/nitf/xsd/nitf.dfdl.xsd">
+    <tdml:document>
+      <tdml:documentPart type="file">jpeg2000/jpeg2000.ntf</tdml:documentPart>
+    </tdml:document>
+    <tdml:infoset>
+      <tdml:dfdlInfoset type="file">jpeg2000/jpeg2000_infoset.xml</tdml:dfdlInfoset>
+    </tdml:infoset>
+  </tdml:parserTestCase>
+
+</tdml:testSuite>

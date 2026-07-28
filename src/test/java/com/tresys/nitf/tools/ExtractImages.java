@@ -87,6 +87,9 @@ public final class ExtractImages {
             } else if (tag.equals("JFIF")) {
                 outFile = new File(outDir, baseName + "_seg" + i + ".jpg");
                 extractJfif(payload, outFile);
+            } else if (tag.equals("JPEG2000")) {
+                outFile = new File(outDir, baseName + "_seg" + i + ".jp2");
+                extractRawPayload(payload, outFile);
             } else {
                 System.out.println("segment " + i + ": unsupported Data payload <" + tag + ">, leaving as-is");
                 continue;
@@ -240,6 +243,21 @@ public final class ExtractImages {
         }
 
         ImageIO.write(image, "png", outFile);
+    }
+
+    // ---- JPEG2000: already a complete standalone .jp2 stream, just dump the bytes ----
+
+    private static void extractRawPayload(Element hexBinaryOrBlob, File outFile) throws Exception {
+        Element hexBinaryPayload = firstChildElement(hexBinaryOrBlob, "HexBinaryPayload");
+        if (hexBinaryPayload == null) {
+            throw new UnsupportedOperationException(
+                    "<" + hexBinaryOrBlob.getTagName() + "> has no HexBinaryPayload (likely a BlobPayload, "
+                            + "for payloads over the maxBinarySizeInBytes threshold) - not supported");
+        }
+        byte[] raw = HexFormat.of().parseHex(hexBinaryPayload.getTextContent().replaceAll("\\s+", ""));
+        try (OutputStream out = new FileOutputStream(outFile)) {
+            out.write(raw);
+        }
     }
 
     // ---- JFIF: unparse via the standalone jpeg.dfdl.xsd schema alone ----

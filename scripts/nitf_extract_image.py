@@ -4,11 +4,11 @@ Extract the first image segment out of a NITF 2.1 file and save it as a PNG.
 
 Handles IC in {NC, NM} (no compression) by reshaping the raw pixel bytes
 per the subheader's block/band layout. Handles JPEG (IC in {C3, M3, C5,
-M5, I1}) by handing the segment's Data bytes straight to Pillow - a NITF
-JPEG image segment is already a complete standalone SOI...EOI JPEG
-stream, so no NITF-specific decoding is needed. Other compressed formats
-(JPEG2000: C8/M8, bilevel: C1/M1, vector quantization: C4/M4) are not
-handled.
+M5, I1}) and JPEG2000 (IC in {C8, M8}) by handing the segment's Data
+bytes straight to Pillow - both are already complete standalone streams
+(JFIF SOI...EOI, or a full JP2 box structure), so no NITF-specific
+decoding is needed. Other compressed formats (bilevel: C1/M1, vector
+quantization: C4/M4) are not handled.
 
 Usage:
     python nitf_extract_image.py path/to/file.nitf [output.png] [--segment N]
@@ -295,9 +295,10 @@ def extract(nitf_path: str, segment_index: int = 0) -> Image.Image:
             meta = parse_image_subheader(sub_bytes)
             raw = data[image_data_offset:image_data_offset + data_len]
 
-            if meta["ic"] in ("C3", "M3", "C5", "M5", "I1"):
-                # Embedded NITF JPEG data is already a standalone SOI...EOI
-                # stream - hand it straight to Pillow, no NITF-specific
+            if meta["ic"] in ("C3", "M3", "C5", "M5", "I1", "C8", "M8"):
+                # Embedded NITF JPEG/JPEG2000 data is already a complete
+                # standalone stream (JFIF SOI...EOI, or a full JP2 box
+                # structure) - hand it straight to Pillow, no NITF-specific
                 # decoding needed.
                 return Image.open(io.BytesIO(raw)).convert(
                     "L" if meta["irep"] == "MONO" else "RGB"
@@ -305,7 +306,7 @@ def extract(nitf_path: str, segment_index: int = 0) -> Image.Image:
             if meta["ic"] not in ("NC", "NM"):
                 raise ValueError(
                     f"IC={meta['ic']!r} is not a supported compression "
-                    f"(supported: NC, NM, C3, M3, C5, M5, I1)"
+                    f"(supported: NC, NM, C3, M3, C5, M5, I1, C8, M8)"
                 )
 
             arr = assemble_image(raw, meta)
