@@ -114,14 +114,14 @@ The message root is 'NITF'.
               </xs:element>
               <xs:element name="OriginatorsName" type="nitfc:ECS-A" dfdl:length="{ if ($nitf:nitfVersion eq '02.00') then 27 else 24 }" nillable="true" dfdl:ref="nitfc:nilString" />
               <xs:element name="OriginatorsPhoneNumber" type="nitfc:ECS-A" dfdl:length="18" nillable="true" dfdl:ref="nitfc:nilString" />
-              <xs:element name="FileLength" type="nitfc:BCS-NP_12" > <!-- TODO: Output Value Calc -->
+              <xs:element name="FileLength" type="nitfc:BCS-NP_12" dfdl:outputValueCalc="{ dfdl:valueLength(../.., 'bytes') }" >
                 <xs:annotation>
                   <xs:appinfo source="http://www.ogf.org/dfdl/">
                     <dfdl:assert message="FileLength of 999999999999 (unknown file length when header was created) is not supported." test="{ . ne 999999999999 }" />
                   </xs:appinfo>
                 </xs:annotation>
               </xs:element>
-              <xs:element name="FileHeaderLength" type="nitfc:BCS-NP_6" /> <!-- TODO: Output Value Calc -->
+              <xs:element name="FileHeaderLength" type="nitfc:BCS-NP_6" dfdl:outputValueCalc="{ dfdl:valueLength(.., 'bytes') }" />
               <xs:element name="NumberOfImageSegments" type="nitfc:BCS-NP_3" dfdl:outputValueCalc="{ fn:count(../../ImageSegment) }" />
               <xs:element name="ImageSegmentLengths" minOccurs="0" maxOccurs="999" dfdl:occursCountKind="expression" dfdl:occursCount="{ ../NumberOfImageSegments }">
                 <xs:complexType>
