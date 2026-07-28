@@ -12,22 +12,19 @@ import java.util.HexFormat;
 import javax.imageio.ImageIO;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.transform.OutputKeys;
-import javax.xml.transform.Transformer;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
 
-import org.apache.daffodil.api.Compiler;
-import org.apache.daffodil.api.Daffodil;
-import org.apache.daffodil.api.DataProcessor;
-import org.apache.daffodil.api.ProcessorFactory;
 import org.apache.daffodil.api.UnparseResult;
+import org.apache.daffodil.api.Daffodil;
 import org.apache.daffodil.api.infoset.InfosetInputter;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
+
+import static com.tresys.nitf.tools.Xml.firstChildElement;
+import static com.tresys.nitf.tools.Xml.firstChildElementAnyOf;
+import static com.tresys.nitf.tools.Xml.intText;
+import static com.tresys.nitf.tools.Xml.text;
 
 /**
  * Walks a NITF DFDL infoset XML file, extracts every ImageSegment's Data
@@ -40,20 +37,16 @@ import org.w3c.dom.NodeList;
  */
 public final class ExtractImages {
 
-    private static final String JPEG_SCHEMA_RESOURCE = "/com/mitre/jpeg/xsd/jpeg.dfdl.xsd";
-
-    private DataProcessor jfifProcessor;
-
     public static void main(String[] args) throws Exception {
         if (args.length < 2 || args.length > 3) {
             System.err.println("Usage: ExtractImages <input.xml> <output-dir> [<output.xml>]");
             System.exit(1);
             return;
         }
-        new ExtractImages().run(args);
+        run(args);
     }
 
-    private void run(String[] args) throws Exception {
+    private static void run(String[] args) throws Exception {
         File inputXml = new File(args[0]);
         File outDir = new File(args[1]);
         outDir.mkdirs();
@@ -105,51 +98,8 @@ public final class ExtractImages {
             System.out.println("segment " + i + ": wrote " + outFile.getPath());
         }
 
-        writeXml(doc, outputXml);
+        Xml.write(doc, outputXml);
         System.out.println("wrote " + outputXml.getPath());
-    }
-
-    // ---- XML helpers ----
-
-    private static Element firstChildElement(Element parent, String name) {
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n.getNodeType() == Node.ELEMENT_NODE && n.getNodeName().equals(name)) {
-                return (Element) n;
-            }
-        }
-        return null;
-    }
-
-    private static Element firstChildElementAnyOf(Element parent, String... names) {
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n.getNodeType() == Node.ELEMENT_NODE) {
-                for (String name : names) {
-                    if (n.getNodeName().equals(name)) {
-                        return (Element) n;
-                    }
-                }
-            }
-        }
-        return null;
-    }
-
-    private static String text(Element parent, String childName) {
-        Element e = firstChildElement(parent, childName);
-        return e == null ? null : e.getTextContent().trim();
-    }
-
-    private static int intText(Element parent, String childName, int defaultValue) {
-        String s = text(parent, childName);
-        return (s == null || s.isEmpty()) ? defaultValue : Integer.parseInt(s);
-    }
-
-    private static void writeXml(Document doc, File out) throws Exception {
-        Transformer t = TransformerFactory.newInstance().newTransformer();
-        t.setOutputProperty(OutputKeys.INDENT, "yes");
-        t.setOutputProperty("{http://xml.apache.org/xslt}indent-amount", "2");
-        try (OutputStream os = new FileOutputStream(out)) {
-            t.transform(new DOMSource(doc), new StreamResult(os));
-        }
     }
 
     // ---- NoCompression: hex-decode + reshape per IMODE/block layout ----
@@ -172,7 +122,13 @@ public final class ExtractImages {
             throw new UnsupportedOperationException("NBPP=" + nbpp + " not supported (only 8-bit samples)");
         }
 
-        byte[] raw = HexFormat.of().parseHex(noCompression.getTextContent().replaceAll("\\s+", ""));
+        Element hexBinaryPayload = firstChildElement(noCompression, "HexBinaryPayload");
+        if (hexBinaryPayload == null) {
+            throw new UnsupportedOperationException(
+                    "NoCompression has no HexBinaryPayload (likely a BlobPayload, for payloads over the "
+                            + "maxBinarySizeInBytes threshold) - not supported");
+        }
+        byte[] raw = HexFormat.of().parseHex(hexBinaryPayload.getTextContent().replaceAll("\\s+", ""));
 
         int canvasW = nbpr * nppbh;
         int canvasH = nbpc * nppbv;
@@ -263,25 +219,7 @@ public final class ExtractImages {
 
     // ---- JFIF: unparse via the standalone jpeg.dfdl.xsd schema alone ----
 
-    private DataProcessor jfifProcessor() throws java.io.IOException {
-        if (jfifProcessor == null) {
-            Compiler compiler = Daffodil.compiler();
-            ProcessorFactory pf = compiler.compileResource(JPEG_SCHEMA_RESOURCE);
-            if (pf.isError()) {
-                pf.getDiagnostics().forEach(System.err::println);
-                throw new RuntimeException("failed to compile " + JPEG_SCHEMA_RESOURCE);
-            }
-            DataProcessor dp = pf.onPath("/");
-            if (dp.isError()) {
-                dp.getDiagnostics().forEach(System.err::println);
-                throw new RuntimeException("failed to prepare JFIF data processor");
-            }
-            jfifProcessor = dp;
-        }
-        return jfifProcessor;
-    }
-
-    private void extractJfif(Element jfifElement, File outFile) throws Exception {
+    private static void extractJfif(Element jfifElement, File outFile) throws Exception {
         DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
         dbf.setNamespaceAware(true);
         Document standalone = dbf.newDocumentBuilder().newDocument();
@@ -291,7 +229,7 @@ public final class ExtractImages {
         try (OutputStream out = new FileOutputStream(outFile)) {
             InfosetInputter inputter = Daffodil.newW3CDOMInfosetInputter(standalone);
             WritableByteChannel channel = Channels.newChannel(out);
-            UnparseResult result = jfifProcessor().unparse(inputter, channel);
+            UnparseResult result = Jfif.processor().unparse(inputter, channel);
             if (result.isError()) {
                 result.getDiagnostics().forEach(System.err::println);
                 throw new RuntimeException("failed to unparse JFIF segment");

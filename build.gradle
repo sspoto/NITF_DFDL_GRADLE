@@ -48,3 +48,10 @@ tasks.register('extractImages', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.tresys.nitf.tools.ExtractImages'
 }
+
+tasks.register('reinlineImages', JavaExec) {
+    group = 'application'
+    description = 'Reverse extractImages: replace <ExtractedImage> markers with real NoCompression/JFIF content. Usage: ./gradlew reinlineImages --args="lightened.xml images-dir output.xml"'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.tresys.nitf.tools.ReinlineImages'
+}
