@@ -1,4 +1,5 @@
-language: scala
+language: java
+jdk:
+  - openjdk17
 script:
-  - sbt
-    test
+  - ./gradlew test

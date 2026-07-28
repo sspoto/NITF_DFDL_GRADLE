@@ -1,0 +1,36 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.tresys'
+version = '0.0.2'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+repositories {
+    mavenCentral()
+    mavenLocal()
+}
+
+ext {
+    daffodilVersion = '4.2.0'
+}
+
+dependencies {
+    implementation "com.mitre:dfdl-jpeg:0.0.1"
+
+    testImplementation "org.apache.daffodil:daffodil-tdml-junit_3:${daffodilVersion}"
+    testImplementation "junit:junit:4.13.2"
+}
+
+test {
+    useJUnit()
+    maxHeapSize = "2g"
+    testLogging {
+        events = ["started", "passed", "failed"]
+        exceptionFormat = "full"
+    }
+}

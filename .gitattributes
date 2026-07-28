@@ -10,3 +10,6 @@
 # Force LF regardless of core.autocrlf.
 *.xml text eol=lf
 *.tdml text eol=lf
+
+# gradlew is a POSIX shell script; CRLF breaks it under bash/CI on Linux.
+gradlew text eol=lf

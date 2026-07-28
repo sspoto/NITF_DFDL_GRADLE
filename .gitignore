@@ -1,8 +1,7 @@
 .cache
 bin
-lib_managed
-target
-project/
-.cache-tests
-.cache-main
 *~
+
+# Gradle
+.gradle/
+build/
