@@ -82,9 +82,11 @@ def parse_file_header(c: Cursor):
         images.append((subheader_len, data_len))
 
     nums = c.read_int(3)
+    graphics = []
     for _ in range(nums):
-        c.read_int(4)  # LSSHn
-        c.read_int(6)  # LSn
+        subheader_len = c.read_int(4)  # LSSHn
+        data_len = c.read_int(6)       # LSn
+        graphics.append((subheader_len, data_len))
 
     c.read_int(3)  # NUMX (reserved, no repeating fields)
 
@@ -114,7 +116,7 @@ def parse_file_header(c: Cursor):
         c.skip(xhdl - 3)
 
     assert c.pos == header_length, f"header length mismatch: read {c.pos}, HL={header_length}"
-    return file_length, header_length, images
+    return file_length, header_length, images, graphics
 
 
 def parse_image_subheader(sub: bytes):
@@ -279,7 +281,7 @@ def extract(nitf_path: str, segment_index: int = 0) -> Image.Image:
         data = f.read()
 
     c = Cursor(data)
-    file_length, header_length, images = parse_file_header(c)
+    _file_length, header_length, images, _graphics = parse_file_header(c)
     if not images:
         raise ValueError("file has no image segments")
     if segment_index >= len(images):
@@ -313,16 +315,51 @@ def extract(nitf_path: str, segment_index: int = 0) -> Image.Image:
     raise AssertionError("unreachable")
 
 
+def extract_graphic(nitf_path: str, segment_index: int = 0) -> bytes:
+    """Return the raw CGM bytes of a graphic segment - no decoding, since a
+    NITF graphic segment's Data is just the CGM stream verbatim."""
+    with open(nitf_path, "rb") as f:
+        data = f.read()
+
+    c = Cursor(data)
+    _file_length, header_length, images, graphics = parse_file_header(c)
+    if not graphics:
+        raise ValueError("file has no graphic segments")
+    if segment_index >= len(graphics):
+        raise ValueError(f"file only has {len(graphics)} graphic segment(s)")
+
+    offset = header_length
+    for sub_len, data_len in images:
+        offset += sub_len + data_len
+
+    for i, (sub_len, data_len) in enumerate(graphics):
+        if i == segment_index:
+            return data[offset + sub_len:offset + sub_len + data_len]
+        offset += sub_len + data_len
+
+    raise AssertionError("unreachable")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("nitf_path")
-    ap.add_argument("output", nargs="?", default="output.png")
-    ap.add_argument("--segment", type=int, default=0, help="image segment index (default 0)")
+    ap.add_argument("output", nargs="?", help="default: output.png for images, output.cgm for graphics")
+    ap.add_argument("--segment", type=int, default=0, help="segment index (default 0)")
+    ap.add_argument("--type", choices=["image", "graphic"], default="image",
+                     help="extract an image segment (default) or a graphic segment")
     args = ap.parse_args()
 
-    img = extract(args.nitf_path, args.segment)
-    img.save(args.output)
-    print(f"saved {args.output} ({img.size[0]}x{img.size[1]}, mode={img.mode})")
+    if args.type == "graphic":
+        output = args.output or "output.cgm"
+        raw = extract_graphic(args.nitf_path, args.segment)
+        with open(output, "wb") as f:
+            f.write(raw)
+        print(f"saved {output} ({len(raw)} bytes)")
+    else:
+        output = args.output or "output.png"
+        img = extract(args.nitf_path, args.segment)
+        img.save(output)
+        print(f"saved {output} ({img.size[0]}x{img.size[1]}, mode={img.mode})")
 
 
 if __name__ == "__main__":
