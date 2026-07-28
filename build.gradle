@@ -41,3 +41,10 @@ tasks.register('unparse', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.tresys.nitf.tools.UnparseToNitf'
 }
+
+tasks.register('extractImages', JavaExec) {
+    group = 'application'
+    description = 'Extract each ImageSegment Data payload from an infoset XML into image files, replacing it with an <ExtractedImage> marker. Usage: ./gradlew extractImages --args="input.xml output-dir [output.xml]"'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.tresys.nitf.tools.ExtractImages'
+}
