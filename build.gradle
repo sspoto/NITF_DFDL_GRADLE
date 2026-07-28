@@ -34,3 +34,10 @@ test {
         exceptionFormat = "full"
     }
 }
+
+tasks.register('unparse', JavaExec) {
+    group = 'application'
+    description = 'Unparse a NITF infoset XML file back into a binary .ntf file. Usage: ./gradlew unparse --args="input.xml output.ntf"'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.tresys.nitf.tools.UnparseToNitf'
+}
