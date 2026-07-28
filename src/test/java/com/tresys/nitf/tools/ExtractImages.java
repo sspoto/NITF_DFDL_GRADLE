@@ -28,10 +28,11 @@ import static com.tresys.nitf.tools.Xml.text;
 
 /**
  * Walks a NITF DFDL infoset XML file, extracts every ImageSegment's Data
- * payload out to its own image file (PNG for NoCompression, JPG for JFIF),
+ * payload out to its own image file (PNG for NoCompression, JPG for JFIF)
+ * and every GraphicSegment's Data (raw CGM bytes) out to its own .cgm file,
  * and replaces the extracted content in the in-memory XML with a small
  * &lt;ExtractedImage&gt; marker pointing at the file that was written. Once
- * every ImageSegment has been processed, the lightened XML is written out.
+ * every segment has been processed, the lightened XML is written out.
  *
  * Usage: ExtractImages <input.xml> <output-dir> [<output.xml>]
  */
@@ -96,6 +97,30 @@ public final class ExtractImages {
             marker.setTextContent(outFile.getName());
             data.appendChild(marker);
             System.out.println("segment " + i + ": wrote " + outFile.getPath());
+        }
+
+        NodeList graphicSegments = doc.getElementsByTagName("GraphicSegment");
+        int gcount = graphicSegments.getLength();
+        System.out.println("found " + gcount + " GraphicSegment(s)");
+
+        for (int i = 0; i < gcount; i++) {
+            Element graphicSegment = (Element) graphicSegments.item(i);
+            Element data = firstChildElement(graphicSegment, "Data");
+            if (data == null) {
+                continue;
+            }
+
+            byte[] raw = HexFormat.of().parseHex(data.getTextContent().replaceAll("\\s+", ""));
+            File outFile = new File(outDir, baseName + "_gseg" + i + ".cgm");
+            try (OutputStream out = new FileOutputStream(outFile)) {
+                out.write(raw);
+            }
+
+            graphicSegment.removeChild(data);
+            Element marker = doc.createElement("ExtractedImage");
+            marker.setTextContent(outFile.getName());
+            graphicSegment.appendChild(marker);
+            System.out.println("graphic segment " + i + ": wrote " + outFile.getPath());
         }
 
         Xml.write(doc, outputXml);

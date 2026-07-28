@@ -26,11 +26,12 @@ import javax.imageio.ImageIO;
 
 /**
  * Reverses ExtractImages: reads a lightened infoset XML, resolves each
- * &lt;ExtractedImage&gt; marker against a directory of image files, and
+ * &lt;ExtractedImage&gt; marker against a directory of image/CGM files, and
  * replaces it with a proper &lt;NoCompression&gt; (re-encoded from the PNG's
- * pixels) or &lt;JFIF&gt; (re-parsed from the JPG through the standalone
- * jpeg.dfdl.xsd schema) subtree - restoring a valid infoset that
- * UnparseToNitf can turn back into a real NITF file.
+ * pixels), &lt;JFIF&gt; (re-parsed from the JPG through the standalone
+ * jpeg.dfdl.xsd schema), or GraphicSegment &lt;Data&gt; (re-encoded from the
+ * raw .cgm bytes) subtree - restoring a valid infoset that UnparseToNitf can
+ * turn back into a real NITF file.
  *
  * Usage: ReinlineImages <lightened.xml> <images-dir> <output.xml>
  */
@@ -93,6 +94,30 @@ public final class ReinlineImages {
             } else {
                 throw new IllegalArgumentException("unrecognized image file type: " + imageFile);
             }
+        }
+
+        NodeList graphicSegments = doc.getElementsByTagName("GraphicSegment");
+        int gcount = graphicSegments.getLength();
+        System.out.println("found " + gcount + " GraphicSegment(s)");
+
+        for (int i = 0; i < gcount; i++) {
+            Element graphicSegment = (Element) graphicSegments.item(i);
+            Element marker = firstChildElement(graphicSegment, "ExtractedImage");
+            if (marker == null) {
+                continue;
+            }
+
+            File cgmFile = new File(imagesDir, marker.getTextContent().trim());
+            byte[] raw;
+            try (InputStream in = new FileInputStream(cgmFile)) {
+                raw = in.readAllBytes();
+            }
+
+            Element data = doc.createElement("Data");
+            data.setTextContent(HexFormat.of().withUpperCase().formatHex(raw));
+            graphicSegment.removeChild(marker);
+            graphicSegment.appendChild(data);
+            System.out.println("graphic segment " + i + ": re-inlined " + cgmFile.getName() + " as <Data>");
         }
 
         Xml.write(doc, outputXml);
