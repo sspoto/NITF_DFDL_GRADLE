@@ -13,3 +13,9 @@
 
 # gradlew is a POSIX shell script; CRLF breaks it under bash/CI on Linux.
 gradlew text eol=lf
+
+# Vendored thirdparty/dfdl-jpeg schema files must stay byte-identical to
+# what was fetched from upstream - CRLF conversion would silently corrupt
+# them the same way it did the TDML fixtures above.
+*.xsd text eol=lf
+*.sch text eol=lf

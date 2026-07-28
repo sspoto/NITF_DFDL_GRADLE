@@ -10,18 +10,32 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-repositories {
-    mavenCentral()
-    mavenLocal()
-}
-
 ext {
     daffodilVersion = '4.2.0'
 }
 
-dependencies {
-    implementation "com.mitre:dfdl-jpeg:0.0.1"
+// com.mitre:dfdl-jpeg:0.0.1 (https://github.com/DFDLSchemas/JPEG) is not
+// published to any repository - Maven Central has nothing under the
+// com.mitre group at all, and that project's own build never publishes
+// anywhere. It has no compiled code, just two resource files
+// (com/mitre/jpeg/xsd/jpeg.dfdl.xsd, com/mitre/jpeg/sch/jpeg.sch), so
+// rather than depending on it as a separate artifact, they're vendored
+// directly into thirdparty/dfdl-jpeg/ and added as an extra resource
+// directory below, making them classpath resources exactly like a real
+// dependency's jar contents would be.
+sourceSets {
+    main {
+        resources {
+            srcDir 'thirdparty/dfdl-jpeg'
+        }
+    }
+}
 
+repositories {
+    mavenCentral()
+}
+
+dependencies {
     testImplementation "org.apache.daffodil:daffodil-tdml-junit_3:${daffodilVersion}"
     testImplementation "junit:junit:4.13.2"
 }
